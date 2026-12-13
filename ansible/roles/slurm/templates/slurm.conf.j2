@@ -1,0 +1,33 @@
+# Managed by Ansible (roles/slurm). Local edits are overwritten.
+ClusterName={{ cluster_name }}
+SlurmctldHost={{ head_host }}
+
+AuthType=auth/munge
+SlurmUser=slurm
+MpiDefault=none
+ReturnToService=2
+
+SlurmctldPidFile=/run/slurmctld.pid
+SlurmdPidFile=/run/slurmd.pid
+StateSaveLocation=/var/spool/slurmctld
+SlurmdSpoolDir=/var/spool/slurmd
+SlurmctldLogFile=/var/log/slurm/slurmctld.log
+SlurmdLogFile=/var/log/slurm/slurmd.log
+
+# Simple process tracking: no cgroups needed in VMs. Revisit on real hardware.
+ProctrackType=proctrack/linuxproc
+TaskPlugin=task/none
+JobAcctGatherType=jobacct_gather/none
+AccountingStorageType=accounting_storage/none
+
+SchedulerType=sched/backfill
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core
+
+# Nodes: CPU/RAM come from Ansible facts. Override per host with slurm_cpus
+# (e.g. in host_vars) once real servers expose sockets/cores you want to pin.
+{% for n in groups['compute'] %}
+NodeName={{ n }} CPUs={{ hostvars[n].slurm_cpus | default(hostvars[n].ansible_processor_vcpus) }} RealMemory={{ (hostvars[n].ansible_memtotal_mb * 0.95) | int }} State=UNKNOWN
+{% endfor %}
+
+PartitionName=compute Nodes={{ groups['compute'] | join(',') }} Default=YES MaxTime=INFINITE State=UP

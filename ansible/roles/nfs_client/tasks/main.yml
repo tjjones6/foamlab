@@ -1,0 +1,7 @@
+- name: Mount the head node's shared tree
+  ansible.posix.mount:
+    src: "{{ head_host }}:{{ shared_root }}"
+    path: "{{ shared_root }}"
+    fstype: nfs
+    opts: rw,hard,noatime,_netdev
+    state: mounted

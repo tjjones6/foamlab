@@ -1,0 +1,93 @@
+# foamlab — a home HPC cluster for OpenFOAM
+
+Infrastructure-as-code for a small Slurm + MPI cluster dedicated to OpenFOAM.
+
+- **Phase 1 (this repo today):** a 3-VM cluster on a laptop, built with Multipass and Ansible.
+- **Phase 2:** the same playbooks pointed at real servers on InfiniBand.
+
+```
+              ┌────────────── laptop (Windows + WSL2) ──────────────┐
+              │  make up / make provision / make test               │
+              └──────────────────────────┬──────────────────────────┘
+                                         │ multipass
+        ┌────────────────────────────────┼────────────────────────────────┐
+        │  head                          │                                 │
+        │  • Ansible control node        ▼                                 │
+        │  • NFS server  (/shared)   node01                node02          │
+        │  • slurmctld               • slurmd              • slurmd        │
+        │  • munge                   • munge               • munge         │
+        │                            • NFS client          • NFS client    │
+        │          OpenFOAM + Open MPI installed identically on all nodes  │
+        └──────────────────────────────────────────────────────────────────┘
+```
+
+## What gets built
+
+| Layer | Role | Notes |
+|---|---|---|
+| Base OS, `/etc/hosts`, chrony, fixed UIDs | `common` | munge/slurm get the same UID everywhere |
+| Shared filesystem | `nfs_server`, `nfs_client` | `/shared/home`, `/shared/apps` exported from `head` |
+| Cluster user `cfd` | `cluster_user` | Home on NFS, so passwordless SSH works for MPI |
+| Authentication | `munge` | One key, distributed from `head` |
+| Scheduler | `slurm` | `slurm.conf` generated from Ansible facts |
+| Solver | `openfoam` | ESI (openfoam.com) or Foundation (openfoam.org), see `group_vars/all.yml` |
+
+## Prerequisites (Windows)
+
+1. **Multipass** for Windows from <https://multipass.run>, using the **Hyper-V** backend. Hyper-V comes with Windows Pro/Education.
+   On Windows Home, Multipass uses VirtualBox. With VirtualBox the VMs can't reach each other unless you set up bridged networking.
+2. **WSL2 Ubuntu** with `make`, `python3`, `openssh-client`.
+   The scripts call `multipass.exe` from WSL automatically.
+3. About 9 GB free RAM for the default sizes. Edit `config.env` to shrink or grow the VMs.
+
+## Quick start
+
+```bash
+git clone git@github.com:tjjones6/foamlab.git && cd foamlab
+make up       # create VMs + run the full playbook (first run ~15–25 min)
+make test     # pitzDaily, 4 MPI ranks across 2 nodes, via Slurm
+make shell    # log in as cfd on the head node
+```
+
+Day to day:
+
+```bash
+make provision                    # re-apply everything (idempotent)
+make provision ARGS="--tags slurm"  # just one layer
+make down                         # stop VMs;  make destroy  deletes them
+```
+
+**After a Windows reboot**, Hyper-V gives the VMs new IP addresses. Run `make up`.
+It starts the VMs, regenerates the inventory, and fixes `/etc/hosts`, the NFS exports, and the mounts.
+
+## Repo layout
+
+```
+config.env                 VM sizes
+vm/cloud-init.yaml.tmpl    first-boot config (injects cluster SSH key)
+scripts/                   multipass wrappers (up, provision, test, shell, down)
+ansible/site.yml           the whole cluster, top to bottom
+ansible/roles/             one role per layer
+ansible/inventory/         vms.ini is generated; hardware.ini.example is for Phase 2
+jobs/                      Slurm job scripts copied to ~cfd/jobs
+```
+
+Generated keys and inventory live in `.keys/`, `.build/` and `vms.ini`. All of them are git-ignored.
+
+## Running your own case
+
+```bash
+make shell
+cp -r /path/to/case ~/cases/myCase && cd ~/cases/myCase
+# write system/decomposeParDict with numberOfSubdomains = total ranks
+sbatch --nodes=2 --ntasks-per-node=2 ~/jobs/pitzDaily-mpi.sbatch   # or your own script
+squeue; sinfo
+```
+
+## Roadmap
+
+- [x] Phase 1: VM cluster — NFS, munge, Slurm, Open MPI, OpenFOAM
+- [ ] Slurm accounting (`slurmdbd` + MariaDB) and cgroup enforcement
+- [ ] Monitoring: Prometheus node_exporter + Grafana
+- [ ] Phase 2: 3× dual-socket servers. New `infiniband` role: `rdma-core`, `opensm` on head, IPoIB, UCX for Open MPI
+- [ ] Scaling study: OpenFOAM strong scaling across cores and nodes, TCP vs InfiniBand

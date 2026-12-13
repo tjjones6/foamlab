@@ -1,0 +1,54 @@
+# Installed from the vendor apt repo on every node (identical builds), plus a
+# shared env script that both interactive shells and job scripts source.
+
+- name: Pick install paths for the chosen flavour
+  ansible.builtin.set_fact:
+    foam_package: "{{ 'openfoam' ~ openfoam_esi_version ~ '-default'
+                      if openfoam_flavour == 'esi'
+                      else 'openfoam' ~ openfoam_foundation_version }}"
+    foam_bashrc: "{{ '/usr/lib/openfoam/openfoam' ~ openfoam_esi_version ~ '/etc/bashrc'
+                     if openfoam_flavour == 'esi'
+                     else '/opt/openfoam' ~ openfoam_foundation_version ~ '/etc/bashrc' }}"
+
+- name: Add the openfoam.com (ESI) repository
+  ansible.builtin.shell: |
+    set -o pipefail
+    curl -fsSL https://dl.openfoam.com/add-debian-repo.sh | bash
+    touch /etc/apt/.foamlab-esi-repo
+  args:
+    executable: /bin/bash
+    creates: /etc/apt/.foamlab-esi-repo
+  when: openfoam_flavour == 'esi'
+
+- name: Add the openfoam.org (Foundation) repository
+  when: openfoam_flavour == 'foundation'
+  block:
+    - name: Foundation signing key
+      ansible.builtin.get_url:
+        url: https://dl.openfoam.org/gpg.key
+        dest: /etc/apt/trusted.gpg.d/openfoam.asc
+        mode: "0644"
+    - name: Foundation apt source
+      ansible.builtin.apt_repository:
+        repo: "deb http://dl.openfoam.org/ubuntu {{ ansible_distribution_release }} main"
+        filename: openfoam-org
+
+- name: Install OpenFOAM and Open MPI
+  ansible.builtin.apt:
+    name: ["{{ foam_package }}", openmpi-bin]
+    update_cache: true
+
+- name: Shared OpenFOAM environment script
+  ansible.builtin.copy:
+    dest: "{{ shared_root }}/apps/foam-env.sh"
+    mode: "0644"
+    content: |
+      # Managed by Ansible (roles/openfoam). Source this in shells and job scripts.
+      source {{ foam_bashrc }}
+  when: inventory_hostname == head_host
+
+- name: Load OpenFOAM in the cluster user's interactive shells
+  ansible.builtin.lineinfile:
+    path: "{{ shared_root }}/home/{{ cluster_user }}/.bashrc"
+    line: "[ -f {{ shared_root }}/apps/foam-env.sh ] && . {{ shared_root }}/apps/foam-env.sh"
+  when: inventory_hostname == head_host

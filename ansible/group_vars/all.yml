@@ -1,0 +1,20 @@
+cluster_name: foamlab
+head_host: "{{ groups['controller'][0] }}"
+
+# NFS export from the head node: cluster user homes, shared apps, case data
+shared_root: /shared
+
+# Fixed IDs so files and Slurm/munge auth agree on every node
+cluster_user: cfd
+cluster_uid: 2001
+system_accounts:
+  - { name: munge, id: 900 }
+  - { name: slurm, id: 901 }
+
+# OpenFOAM: "esi" (openfoam.com, vYYMM) or "foundation" (openfoam.org, vNN)
+openfoam_flavour: esi
+openfoam_esi_version: "2512"
+openfoam_foundation_version: "14"
+
+# Where the head node (Ansible control node) keeps generated secrets
+secrets_dir: "{{ lookup('env', 'HOME') }}/.foamlab-secrets"

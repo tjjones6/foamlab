@@ -1,0 +1,48 @@
+- name: Install Slurm controller (head)
+  ansible.builtin.apt:
+    name: [slurmctld, slurm-client]
+  when: inventory_hostname in groups['controller']
+
+- name: Install Slurm compute daemon (compute nodes)
+  ansible.builtin.apt:
+    name: [slurmd, slurm-client]
+  when: inventory_hostname in groups['compute']
+
+- name: Slurm log and state directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: slurm
+    group: slurm
+    mode: "0755"
+  loop: [/var/log/slurm, /var/spool/slurmctld, /var/spool/slurmd]
+
+- name: slurm.conf (identical on all nodes)
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: /etc/slurm/slurm.conf
+    mode: "0644"
+  notify: [Restart slurmctld, Restart slurmd]
+
+- name: Start slurmctld
+  ansible.builtin.service:
+    name: slurmctld
+    state: started
+    enabled: true
+  when: inventory_hostname in groups['controller']
+
+- name: Start slurmd
+  ansible.builtin.service:
+    name: slurmd
+    state: started
+    enabled: true
+  when: inventory_hostname in groups['compute']
+
+- name: Apply config changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Return any DOWN nodes to service
+  ansible.builtin.command: scontrol update nodename=ALL state=resume
+  when: inventory_hostname in groups['controller']
+  changed_when: false
+  failed_when: false

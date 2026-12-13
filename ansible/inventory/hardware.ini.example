@@ -1,0 +1,21 @@
+# Phase 2 template: copy to hardware.ini and run
+#   ansible-playbook -i inventory/hardware.ini site.yml
+# from the head node. Same roles as the laptop lab.
+
+[controller]
+node01 ansible_host=192.168.1.11      # doubles as NFS server + slurmctld
+
+[compute]
+node02 ansible_host=192.168.1.12
+node03 ansible_host=192.168.1.13
+
+[cluster:children]
+controller
+compute
+
+[cluster:vars]
+ansible_user=tyler
+
+# Example: pin Slurm to physical cores (2 sockets x 18 cores, HT off)
+# [compute:vars]
+# slurm_cpus=36

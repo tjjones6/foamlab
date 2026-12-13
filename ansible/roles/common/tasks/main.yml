@@ -1,0 +1,38 @@
+- name: Install base packages
+  ansible.builtin.apt:
+    name: [chrony, nfs-common, python3, rsync, htop, curl, gnupg, ca-certificates]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Keep clocks in sync (munge rejects skewed credentials)
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Resolve every cluster node by name
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} foamlab cluster (managed by Ansible)"
+    block: |
+      {% for h in groups['cluster'] %}
+      {{ hostvars[h].ansible_host }} {{ h }}
+      {% endfor %}
+
+- name: Create fixed-GID system groups before their packages do
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.id }}"
+    system: true
+  loop: "{{ system_accounts }}"
+
+- name: Create fixed-UID system users before their packages do
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.id }}"
+    group: "{{ item.name }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+  loop: "{{ system_accounts }}"

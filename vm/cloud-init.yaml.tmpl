@@ -1,0 +1,8 @@
+#cloud-config
+# Rendered by scripts/up.sh: __PUBKEY__ is replaced with the cluster SSH key.
+ssh_authorized_keys:
+  - __PUBKEY__
+package_update: true
+packages:
+  - python3
+  - chrony

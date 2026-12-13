@@ -1,0 +1,27 @@
+- name: Install NFS server
+  ansible.builtin.apt:
+    name: nfs-kernel-server
+
+- name: Create shared directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ shared_root }}"
+    - "{{ shared_root }}/home"
+    - "{{ shared_root }}/apps"
+
+- name: Export the shared tree to the cluster subnet
+  ansible.builtin.copy:
+    dest: /etc/exports.d/foamlab.exports
+    mode: "0644"
+    content: |
+      {{ shared_root }} {{ ansible_default_ipv4.network }}/{{ ansible_default_ipv4.netmask }}(rw,sync,no_subtree_check,no_root_squash)
+  notify: Reload exports
+
+- name: Start NFS server
+  ansible.builtin.service:
+    name: nfs-kernel-server
+    state: started
+    enabled: true

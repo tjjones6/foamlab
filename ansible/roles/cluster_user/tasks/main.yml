@@ -1,0 +1,50 @@
+# One unprivileged user who owns all CFD work. Home lives on NFS, so its SSH
+# key and authorized_keys are the same on every node -> passwordless MPI.
+
+- name: Cluster user group
+  ansible.builtin.group:
+    name: "{{ cluster_user }}"
+    gid: "{{ cluster_uid }}"
+
+- name: Cluster user (home created once, on the NFS server)
+  ansible.builtin.user:
+    name: "{{ cluster_user }}"
+    uid: "{{ cluster_uid }}"
+    group: "{{ cluster_user }}"
+    home: "{{ shared_root }}/home/{{ cluster_user }}"
+    shell: /bin/bash
+    create_home: "{{ inventory_hostname == head_host }}"
+    generate_ssh_key: "{{ inventory_hostname == head_host }}"
+    ssh_key_type: ed25519
+    ssh_key_file: .ssh/id_ed25519
+
+- name: Intra-cluster SSH setup
+  when: inventory_hostname == head_host
+  block:
+    - name: Read the cluster user's public key
+      ansible.builtin.slurp:
+        src: "{{ shared_root }}/home/{{ cluster_user }}/.ssh/id_ed25519.pub"
+      register: cfd_pubkey
+
+    - name: Authorize it (shared home -> valid on every node)
+      ansible.posix.authorized_key:
+        user: "{{ cluster_user }}"
+        key: "{{ cfd_pubkey.content | b64decode }}"
+
+    - name: Accept new host keys automatically inside the cluster
+      ansible.builtin.copy:
+        dest: "{{ shared_root }}/home/{{ cluster_user }}/.ssh/config"
+        owner: "{{ cluster_user }}"
+        group: "{{ cluster_user }}"
+        mode: "0600"
+        content: |
+          Host *
+            StrictHostKeyChecking accept-new
+
+    - name: Copy example job scripts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../jobs/"
+        dest: "{{ shared_root }}/home/{{ cluster_user }}/jobs/"
+        owner: "{{ cluster_user }}"
+        group: "{{ cluster_user }}"
+        mode: "0644"

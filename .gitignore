@@ -1,0 +1,8 @@
+# Generated per-machine; never commit
+.keys/
+.build/
+ansible/inventory/vms.ini
+*.retry
+
+# Case output from test runs
+jobs/*.out

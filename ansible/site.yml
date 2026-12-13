@@ -1,0 +1,29 @@
+# Builds the whole cluster. Same playbook for laptop VMs and real hardware —
+# only the inventory changes.
+
+- name: Base OS setup
+  hosts: cluster
+  become: true
+  roles:
+    - { role: common, tags: common }
+
+- name: Shared storage — NFS server
+  hosts: controller
+  become: true
+  roles:
+    - { role: nfs_server, tags: nfs }
+
+- name: Shared storage — NFS clients
+  hosts: compute
+  become: true
+  roles:
+    - { role: nfs_client, tags: nfs }
+
+- name: Users, auth, scheduler, OpenFOAM
+  hosts: cluster
+  become: true
+  roles:
+    - { role: cluster_user, tags: user }
+    - { role: munge, tags: [munge, slurm] }
+    - { role: slurm, tags: slurm }
+    - { role: openfoam, tags: openfoam }

@@ -63,12 +63,3 @@
     port: 6819
     timeout: 60
 
-- name: Is the cluster registered?
-  ansible.builtin.command: sacctmgr -n -P show cluster format=cluster
-  register: acct_clusters
-  changed_when: false
-
-- name: Register the cluster
-  ansible.builtin.command: sacctmgr -i add cluster {{ cluster_name }}
-  changed_when: true
-  when: cluster_name not in acct_clusters.stdout_lines

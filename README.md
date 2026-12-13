@@ -35,11 +35,18 @@ Infrastructure-as-code for a small Slurm + MPI cluster dedicated to OpenFOAM.
 
 ## Prerequisites (Windows)
 
-1. **Multipass** for Windows from <https://multipass.run>, using the **Hyper-V** backend. Hyper-V comes with Windows Pro/Education.
-   On Windows Home, Multipass uses VirtualBox. With VirtualBox the VMs can't reach each other unless you set up bridged networking.
-2. **WSL2 Ubuntu** with `make`, `python3`, `openssh-client`.
-   The scripts call `multipass.exe` from WSL automatically.
-3. About 9 GB free RAM for the default sizes. Edit `config.env` to shrink or grow the VMs.
+Pick the route that fits your Windows edition:
+
+- **Windows Home (tested):** run Multipass *inside* WSL2. WSL2 on Windows 11 exposes `/dev/kvm`, so the VMs run nested and share a bridge, which lets them reach each other.
+  Requires `systemd=true` in `/etc/wsl.conf`. Then run `sudo snap install multipass`. The first start can take a minute while the daemon creates its certificates.
+  The VMs count against the WSL memory limit (`memory=` in `%UserProfile%\.wslconfig`).
+- **Windows Pro/Education:** Multipass for Windows from <https://multipass.run> with the **Hyper-V** backend. The scripts call `multipass.exe` from WSL automatically when no Linux `multipass` is installed.
+  Don't use the VirtualBox backend: its VMs can't reach each other without bridged networking.
+
+Both routes also need:
+
+- **WSL2 Ubuntu** with `make`, `python3`, `openssh-client`.
+- About 9 GB free RAM for the default sizes. Edit `config.env` to shrink or grow the VMs.
 
 ## Quick start
 
@@ -58,7 +65,7 @@ make provision ARGS="--tags slurm"  # just one layer
 make down                         # stop VMs;  make destroy  deletes them
 ```
 
-**After a Windows reboot**, Hyper-V gives the VMs new IP addresses. Run `make up`.
+**After a Windows or WSL restart**, the VMs may get new IP addresses. Run `make up`.
 It starts the VMs, regenerates the inventory, and fixes `/etc/hosts`, the NFS exports, and the mounts.
 
 ## Repo layout
@@ -89,7 +96,7 @@ sacct -X --format=JobID,JobName,State,Elapsed,NCPUS,MaxRSS   # job history
 ## Roadmap
 
 - [x] Phase 1: VM cluster — NFS, munge, Slurm, Open MPI, OpenFOAM
-- [ ] Slurm accounting (`slurmdbd` + MariaDB) and cgroup enforcement (written, needs a `make up && make test` run to tick)
+- [x] Slurm accounting (`slurmdbd` + MariaDB) and cgroup enforcement
 - [ ] Monitoring: Prometheus node_exporter + Grafana
 - [ ] Phase 2: 3× dual-socket servers. New `infiniband` role: `rdma-core`, `opensm` on head, IPoIB, UCX for Open MPI
 - [ ] Scaling study: OpenFOAM strong scaling across cores and nodes, TCP vs InfiniBand

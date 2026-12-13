@@ -12,6 +12,12 @@
     - "{{ shared_root }}/home"
     - "{{ shared_root }}/apps"
 
+- name: Exports drop-in directory (Ubuntu 24.04's package doesn't create it)
+  ansible.builtin.file:
+    path: /etc/exports.d
+    state: directory
+    mode: "0755"
+
 - name: Export the shared tree to the cluster subnet
   ansible.builtin.copy:
     dest: /etc/exports.d/foamlab.exports

@@ -31,6 +31,20 @@
     mode: "0644"
   notify: [Restart slurmctld, Restart slurmd]
 
+# sacctmgr needs slurm-client and slurm.conf, both in place by now
+- name: Is the cluster registered?
+  ansible.builtin.command: sacctmgr -n -P show cluster format=cluster
+  register: acct_clusters
+  when: inventory_hostname in groups['controller']
+  changed_when: false
+
+- name: Register the cluster
+  ansible.builtin.command: sacctmgr -i add cluster {{ cluster_name }}
+  changed_when: true
+  when:
+    - inventory_hostname in groups['controller']
+    - cluster_name not in acct_clusters.stdout_lines
+
 - name: Start slurmctld
   ansible.builtin.service:
     name: slurmctld

@@ -1,4 +1,4 @@
-.PHONY: up provision test shell down destroy
+.PHONY: up provision test scale shell down destroy
 
 up:         ## create/start VMs and provision everything
 	./scripts/up.sh
@@ -8,6 +8,9 @@ provision:  ## re-run Ansible (e.g. make provision ARGS="--tags slurm")
 
 test:       ## run the pitzDaily MPI smoke test through Slurm
 	./scripts/test.sh
+
+scale:      ## strong-scaling sweep (make scale ARGS='--ranks "1 2 4" --iters 200')
+	./scripts/scale.sh $(ARGS)
 
 shell:      ## log in to the head node as user cfd
 	./scripts/shell.sh

@@ -93,6 +93,24 @@ squeue; sinfo
 sacct -X --format=JobID,JobName,State,Elapsed,NCPUS,MaxRSS   # job history
 ```
 
+## Scaling sweeps
+
+`make scale` runs one case at several rank counts and reports speedup and parallel efficiency:
+
+```bash
+make scale                                        # pitzDaily, 1 2 4 ranks, 200 iterations
+make scale ARGS='--ranks "1 2 4 8 16" --iters 500'
+# on the head node, your own case:
+~/jobs/scaling-sweep.sh --case ~/cases/myCase --solver simpleFoam --ranks "8 16 32 64"
+```
+
+- Each run is queued alone, on whole nodes, so runs never share CPUs or network.
+- Only the solver is timed (OpenFOAM's `ClockTime`); meshing and `decomposePar` are not.
+- Steady cases run a fixed `--iters` count with `residualControl` removed, so every run does the same work. Use `--iters 0` to run the case's `controlDict` unchanged (e.g. transient cases).
+- Results go to `~/scaling/<timestamp>/results.csv`, with per-run logs in `run-<ranks>/`.
+
+On the laptop VMs all ranks share one CPU, so the numbers only check the tooling. Meaningful scaling data needs Phase 2 hardware.
+
 ## Roadmap
 
 - [x] Phase 1: VM cluster — NFS, munge, Slurm, Open MPI, OpenFOAM

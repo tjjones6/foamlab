@@ -47,4 +47,4 @@
         dest: "{{ shared_root }}/home/{{ cluster_user }}/jobs/"
         owner: "{{ cluster_user }}"
         group: "{{ cluster_user }}"
-        mode: "0644"
+        mode: preserve   # keep the repo's exec bit (scaling-sweep.sh is run directly)

@@ -14,7 +14,7 @@ Infrastructure-as-code for a small Slurm + MPI cluster dedicated to OpenFOAM.
         │  head                          │                                 │
         │  • Ansible control node        ▼                                 │
         │  • NFS server  (/shared)   node01                node02          │
-        │  • slurmctld               • slurmd              • slurmd        │
+        │  • slurmctld, slurmdbd     • slurmd              • slurmd        │
         │  • munge                   • munge               • munge         │
         │                            • NFS client          • NFS client    │
         │          OpenFOAM + Open MPI installed identically on all nodes  │
@@ -29,7 +29,8 @@ Infrastructure-as-code for a small Slurm + MPI cluster dedicated to OpenFOAM.
 | Shared filesystem | `nfs_server`, `nfs_client` | `/shared/home`, `/shared/apps` exported from `head` |
 | Cluster user `cfd` | `cluster_user` | Home on NFS, so passwordless SSH works for MPI |
 | Authentication | `munge` | One key, distributed from `head` |
-| Scheduler | `slurm` | `slurm.conf` generated from Ansible facts |
+| Scheduler | `slurm` | `slurm.conf` generated from Ansible facts; cgroup v2 core pinning and memory limits |
+| Job accounting | `slurmdbd` | `slurmdbd` + MariaDB on `head`; `sacct` / `sreport` for per-job history |
 | Solver | `openfoam` | ESI (openfoam.com) or Foundation (openfoam.org), see `group_vars/all.yml` |
 
 ## Prerequisites (Windows)
@@ -45,7 +46,7 @@ Infrastructure-as-code for a small Slurm + MPI cluster dedicated to OpenFOAM.
 ```bash
 git clone git@github.com:tjjones6/foamlab.git && cd foamlab
 make up       # create VMs + run the full playbook (first run ~15–25 min)
-make test     # pitzDaily, 4 MPI ranks across 2 nodes, via Slurm
+make test     # pitzDaily, 4 MPI ranks across 2 nodes, via Slurm, then sacct
 make shell    # log in as cfd on the head node
 ```
 
@@ -82,12 +83,13 @@ cp -r /path/to/case ~/cases/myCase && cd ~/cases/myCase
 # write system/decomposeParDict with numberOfSubdomains = total ranks
 sbatch --nodes=2 --ntasks-per-node=2 ~/jobs/pitzDaily-mpi.sbatch   # or your own script
 squeue; sinfo
+sacct -X --format=JobID,JobName,State,Elapsed,NCPUS,MaxRSS   # job history
 ```
 
 ## Roadmap
 
 - [x] Phase 1: VM cluster — NFS, munge, Slurm, Open MPI, OpenFOAM
-- [ ] Slurm accounting (`slurmdbd` + MariaDB) and cgroup enforcement
+- [ ] Slurm accounting (`slurmdbd` + MariaDB) and cgroup enforcement (written, needs a `make up && make test` run to tick)
 - [ ] Monitoring: Prometheus node_exporter + Grafana
 - [ ] Phase 2: 3× dual-socket servers. New `infiniband` role: `rdma-core`, `opensm` on head, IPoIB, UCX for Open MPI
 - [ ] Scaling study: OpenFOAM strong scaling across cores and nodes, TCP vs InfiniBand

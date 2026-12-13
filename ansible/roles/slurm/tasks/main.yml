@@ -24,6 +24,13 @@
     mode: "0644"
   notify: [Restart slurmctld, Restart slurmd]
 
+- name: cgroup.conf (identical on all nodes)
+  ansible.builtin.template:
+    src: cgroup.conf.j2
+    dest: /etc/slurm/cgroup.conf
+    mode: "0644"
+  notify: [Restart slurmctld, Restart slurmd]
+
 - name: Start slurmctld
   ansible.builtin.service:
     name: slurmctld
@@ -46,3 +53,27 @@
   when: inventory_hostname in groups['controller']
   changed_when: false
   failed_when: false
+
+- name: Accounts known to slurmdbd
+  ansible.builtin.command: sacctmgr -n -P show assoc format=account,user
+  register: acct_assocs
+  changed_when: false
+  when: inventory_hostname in groups['controller']
+
+- name: Accounting account for the cluster user
+  ansible.builtin.command: >-
+    sacctmgr -i add account {{ slurm_account }}
+    Description="{{ cluster_name }} CFD jobs" Organization={{ cluster_name }}
+  changed_when: true
+  when:
+    - inventory_hostname in groups['controller']
+    - (slurm_account ~ '|') not in acct_assocs.stdout_lines
+
+- name: Associate the cluster user with that account
+  ansible.builtin.command: >-
+    sacctmgr -i add user {{ cluster_user }} account={{ slurm_account }}
+    DefaultAccount={{ slurm_account }}
+  changed_when: true
+  when:
+    - inventory_hostname in groups['controller']
+    - (slurm_account ~ '|' ~ cluster_user) not in acct_assocs.stdout_lines

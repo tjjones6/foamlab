@@ -19,11 +19,22 @@
   roles:
     - { role: nfs_client, tags: nfs }
 
-- name: Users, auth, scheduler, OpenFOAM
+- name: Users and auth
   hosts: cluster
   become: true
   roles:
     - { role: cluster_user, tags: user }
     - { role: munge, tags: [munge, slurm] }
+
+- name: Job accounting database (must be up before slurmctld)
+  hosts: controller
+  become: true
+  roles:
+    - { role: slurmdbd, tags: [slurmdbd, slurm] }
+
+- name: Scheduler and OpenFOAM
+  hosts: cluster
+  become: true
+  roles:
     - { role: slurm, tags: slurm }
     - { role: openfoam, tags: openfoam }

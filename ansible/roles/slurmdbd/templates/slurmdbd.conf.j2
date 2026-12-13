@@ -1,0 +1,12 @@
+# Managed by Ansible (roles/slurmdbd). Local edits are overwritten.
+AuthType=auth/munge
+DbdHost={{ head_host }}
+SlurmUser=slurm
+LogFile=/var/log/slurm/slurmdbd.log
+PidFile=/run/slurmdbd.pid
+
+StorageType=accounting_storage/mysql
+StorageHost=localhost
+StorageUser={{ slurmdbd_db_user }}
+StoragePass={{ slurmdbd_db_pass }}
+StorageLoc={{ slurmdbd_db_name }}

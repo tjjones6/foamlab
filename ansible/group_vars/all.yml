@@ -11,6 +11,14 @@ system_accounts:
   - { name: munge, id: 900 }
   - { name: slurm, id: 901 }
 
+# Slurm accounting (slurmdbd + MariaDB on the head node)
+slurm_account: "{{ cluster_name }}"
+slurmdbd_db_name: slurm_acct_db
+slurmdbd_db_user: slurm
+# Generated once on the control node and reused on every run
+slurmdbd_db_pass: "{{ lookup('ansible.builtin.password', secrets_dir ~ '/slurmdbd.pass', chars=['ascii_letters', 'digits'], length=32) }}"
+slurmdbd_innodb_buffer_pool: 256M   # raise to ~1G+ on the real head server
+
 # OpenFOAM: "esi" (openfoam.com, vYYMM) or "foundation" (openfoam.org, vNN)
 openfoam_flavour: esi
 openfoam_esi_version: "2512"

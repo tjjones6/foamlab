@@ -1,0 +1,8 @@
+# Managed by Ansible (roles/slurm). Local edits are overwritten.
+# Ubuntu 24.04 uses cgroup v2; autodetect picks it.
+CgroupPlugin=autodetect
+
+# Keep each job on the cores it was given (no rank migration, repeatable timings)
+ConstrainCores=yes
+# Cap each job's RAM at what it asked for (--mem / --mem-per-cpu), else the node's
+ConstrainRAMSpace=yes

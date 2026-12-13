@@ -1,0 +1,74 @@
+# Job accounting: slurmdbd on the head node, storing records in a local MariaDB.
+# Runs before the slurm role so slurmctld finds slurmdbd up when it starts.
+
+- name: Install MariaDB and slurmdbd
+  ansible.builtin.apt:
+    name: [mariadb-server, python3-pymysql, slurmdbd]
+
+- name: MariaDB settings recommended for slurmdbd
+  ansible.builtin.copy:
+    dest: /etc/mysql/mariadb.conf.d/99-slurmdbd.cnf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (roles/slurmdbd)
+      [mysqld]
+      innodb_buffer_pool_size = {{ slurmdbd_innodb_buffer_pool }}
+      innodb_log_file_size = 64M
+      innodb_lock_wait_timeout = 900
+  notify: Restart mariadb
+
+- name: Start MariaDB
+  ansible.builtin.service:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Apply MariaDB config now
+  ansible.builtin.meta: flush_handlers
+
+- name: Accounting database
+  community.mysql.mysql_db:
+    name: "{{ slurmdbd_db_name }}"
+    login_unix_socket: /run/mysqld/mysqld.sock
+
+- name: Database user for slurmdbd (local socket/TCP only)
+  community.mysql.mysql_user:
+    name: "{{ slurmdbd_db_user }}"
+    host: localhost
+    password: "{{ slurmdbd_db_pass }}"
+    priv: "{{ slurmdbd_db_name }}.*:ALL"
+    login_unix_socket: /run/mysqld/mysqld.sock
+  no_log: true
+
+- name: slurmdbd.conf (holds the DB password, so slurm-only)
+  ansible.builtin.template:
+    src: slurmdbd.conf.j2
+    dest: /etc/slurm/slurmdbd.conf
+    owner: slurm
+    group: slurm
+    mode: "0600"
+  notify: Restart slurmdbd
+
+- name: Start slurmdbd
+  ansible.builtin.service:
+    name: slurmdbd
+    state: started
+    enabled: true
+
+- name: Apply slurmdbd config now
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for slurmdbd to accept connections
+  ansible.builtin.wait_for:
+    port: 6819
+    timeout: 60
+
+- name: Is the cluster registered?
+  ansible.builtin.command: sacctmgr -n -P show cluster format=cluster
+  register: acct_clusters
+  changed_when: false
+
+- name: Register the cluster
+  ansible.builtin.command: sacctmgr -i add cluster {{ cluster_name }}
+  changed_when: true
+  when: cluster_name not in acct_clusters.stdout_lines

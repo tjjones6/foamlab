@@ -14,11 +14,16 @@ SlurmdSpoolDir=/var/spool/slurmd
 SlurmctldLogFile=/var/log/slurm/slurmctld.log
 SlurmdLogFile=/var/log/slurm/slurmd.log
 
-# Simple process tracking: no cgroups needed in VMs. Revisit on real hardware.
-ProctrackType=proctrack/linuxproc
-TaskPlugin=task/none
-JobAcctGatherType=jobacct_gather/none
-AccountingStorageType=accounting_storage/none
+# cgroups track every process a job starts, pin tasks to their cores, and
+# enforce memory. Limits live in cgroup.conf.
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup,task/affinity
+
+# Accounting: per-job records (sacct, sreport) stored by slurmdbd on the head.
+AccountingStorageType=accounting_storage/slurmdbd
+AccountingStorageHost={{ head_host }}
+JobAcctGatherType=jobacct_gather/cgroup
+JobAcctGatherFrequency=30
 
 SchedulerType=sched/backfill
 SelectType=select/cons_tres
